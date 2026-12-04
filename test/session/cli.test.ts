@@ -164,7 +164,7 @@ async function requestHunkSessionQuit(
       const file = Bun.file(fixture.transcript);
       if (await file.exists()) {
         const output = stripTerminalControl(await file.text());
-        if (output.includes("Save view preferences?")) {
+        if (output.includes("Save view preferences?") || /Quit\s*review\?/.test(output)) {
           return "prompt" as const;
         }
       }
@@ -184,8 +184,12 @@ async function requestHunkSessionQuit(
   );
 
   if (outcome === "prompt") {
-    proc.stdin.write("q");
-    await proc.stdin.flush();
+    // Notes add a quit confirmation ahead of the save-preferences prompt; `q` answers both.
+    for (let attempt = 0; attempt < 2 && proc.exitCode === null; attempt += 1) {
+      proc.stdin.write("q");
+      await proc.stdin.flush();
+      await Bun.sleep(150);
+    }
   }
 
   const result = await Promise.race([

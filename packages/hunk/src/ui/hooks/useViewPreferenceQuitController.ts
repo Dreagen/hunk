@@ -35,9 +35,12 @@ export interface ViewPreferenceDiffLine {
 export interface ViewPreferenceQuitController {
   changedViewPreferences: ViewPreferenceChange[];
   saveConfigPromptOpen: boolean;
+  notesQuitPromptOpen: boolean;
   viewPreferenceDiffLines: ViewPreferenceDiffLine[];
   viewPreferencesConfigLabel: string;
   requestQuit: () => void;
+  confirmQuitWithNotes: () => void;
+  closeNotesQuitPrompt: () => void;
   saveViewPreferencesAndQuit: () => void;
   discardViewPreferencesAndQuit: () => void;
   neverAskToSaveViewPreferencesAndQuit: () => void;
@@ -53,6 +56,8 @@ export interface UseViewPreferenceQuitControllerOptions {
   pagerMode: boolean;
   promptSaveViewPreferences: boolean;
   transientViewPreferences: boolean;
+  /** Whether the review holds agent notes or human comments that quitting would discard. */
+  hasReviewNotes?: boolean;
   onQuit: () => void;
   showNotice: (message: string) => void;
   showError: (message: string) => void;
@@ -80,6 +85,7 @@ export function useViewPreferenceQuitController({
   pagerMode,
   promptSaveViewPreferences,
   transientViewPreferences,
+  hasReviewNotes = false,
   onQuit,
   showNotice,
   showError,
@@ -91,6 +97,7 @@ export function useViewPreferenceQuitController({
     initialPreferences ?? currentPreferences,
   );
   const [saveConfigPromptOpen, setSaveConfigPromptOpen] = useState(false);
+  const [notesQuitPromptOpen, setNotesQuitPromptOpen] = useState(false);
   const pendingQuitTimerRef = useRef<unknown>(undefined);
   const quitPendingRef = useRef(false);
   const changedViewPreferences = useMemo(
@@ -169,7 +176,7 @@ export function useViewPreferenceQuitController({
   }, [configPath, scheduleQuit, showError, showNotice]);
 
   /** Prompt for changed persistent preferences or leave immediately when prompting is inapplicable. */
-  const requestQuit = useCallback(() => {
+  const quitOrPromptForViewPreferences = useCallback(() => {
     if (quitPendingRef.current) return;
 
     if (
@@ -193,6 +200,30 @@ export function useViewPreferenceQuitController({
     transientViewPreferences,
   ]);
 
+  /** Confirm first when notes would be lost, then continue into the preference prompt. */
+  const requestQuit = useCallback(() => {
+    if (quitPendingRef.current) return;
+
+    if (hasReviewNotes && !pagerMode) {
+      closeHelp();
+      setNotesQuitPromptOpen(true);
+      return;
+    }
+
+    quitOrPromptForViewPreferences();
+  }, [closeHelp, hasReviewNotes, pagerMode, quitOrPromptForViewPreferences]);
+
+  /** Accept the notes confirmation and carry on with the normal quit workflow. */
+  const confirmQuitWithNotes = useCallback(() => {
+    setNotesQuitPromptOpen(false);
+    quitOrPromptForViewPreferences();
+  }, [quitOrPromptForViewPreferences]);
+
+  /** Dismiss the notes confirmation and stay in the review. */
+  const closeNotesQuitPrompt = useCallback(() => {
+    setNotesQuitPromptOpen(false);
+  }, []);
+
   /** Cancel the pending quit decision without changing preferences or their baseline. */
   const closeSaveConfigPrompt = useCallback(() => {
     if (quitPendingRef.current) return;
@@ -203,9 +234,12 @@ export function useViewPreferenceQuitController({
   return {
     changedViewPreferences,
     saveConfigPromptOpen,
+    notesQuitPromptOpen,
     viewPreferenceDiffLines,
     viewPreferencesConfigLabel,
     requestQuit,
+    confirmQuitWithNotes,
+    closeNotesQuitPrompt,
     saveViewPreferencesAndQuit,
     discardViewPreferencesAndQuit,
     neverAskToSaveViewPreferencesAndQuit,

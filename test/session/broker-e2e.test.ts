@@ -161,15 +161,21 @@ async function quitHunkSession(proc: HunkSessionProcess, fixture: FixtureFiles, 
       }
 
       const transcript = stripTerminalControl(await file.text());
-      return transcript.includes("Save view preferences?") ? ("prompt" as const) : null;
+      return transcript.includes("Save view preferences?") || /Quit\s*review\?/.test(transcript)
+        ? ("prompt" as const)
+        : null;
     },
     timeoutMs,
     25,
   );
 
   if (outcome === "prompt") {
-    proc.stdin.write("q");
-    await proc.stdin.flush();
+    // Notes add a quit confirmation ahead of the save-preferences prompt; `q` answers both.
+    for (let attempt = 0; attempt < 2 && proc.exitCode === null; attempt += 1) {
+      proc.stdin.write("q");
+      await proc.stdin.flush();
+      await Bun.sleep(150);
+    }
   }
 
   const result = await Promise.race([

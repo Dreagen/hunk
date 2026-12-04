@@ -188,6 +188,8 @@ export interface TerminalReview {
   sharedStateRevision: number;
   /** The store's monotonic revision, reported to anyone ordering this review's publications. */
   stateRevision: number;
+  /** Whether any file carries an agent note or human comment. */
+  hasNotes: boolean;
   expandedGapsByFileId: Record<string, ReadonlySet<string>>;
   filter: string;
   draftNote: DraftReviewNote | null;
@@ -1197,6 +1199,7 @@ export function useTerminalReview({
     sharedStateRevision,
     store,
     stateRevision: state.stateRevision,
+    hasNotes: annotations.annotatedFileKeys.size > 0,
     draftNote,
     expandedGapsByFileId,
     filter,

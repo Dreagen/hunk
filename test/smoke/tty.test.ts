@@ -396,16 +396,21 @@ async function driveTtySmoke(options: {
     }
 
     await writeTtyInput(proc, "q");
-    if (!options.pager && options.interaction !== "quit") {
+    if (!options.pager) {
       const outcome = await waitUntil("TTY exit or save-preferences prompt", async () => {
         if (proc.exitCode !== null) {
           return "exited" as const;
         }
         const output = stripTerminalControl(await readTranscript(options.transcript));
-        return output.includes("Save view preferences?") ? ("prompt" as const) : null;
+        return output.includes("Save view preferences?") || /Quit\s*review\?/.test(output)
+          ? ("prompt" as const)
+          : null;
       });
       if (outcome === "prompt") {
+        // Notes add a quit confirmation ahead of the save-preferences prompt; `q` answers both.
         await writeTtyInput(proc, "q");
+        await Bun.sleep(150);
+        if (proc.exitCode === null) await writeTtyInput(proc, "q");
       }
     }
 

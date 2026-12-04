@@ -185,7 +185,7 @@ function createTreeSidebarBootstrap(): AppBootstrap {
   });
 }
 
-function createSingleFileBootstrap(): AppBootstrap {
+function createSingleFileBootstrap(withAgentNotes = true): AppBootstrap {
   return createTestVcsAppBootstrap({
     changesetId: "changeset:app-single-file",
     files: [
@@ -194,7 +194,7 @@ function createSingleFileBootstrap(): AppBootstrap {
         "alpha.ts",
         "export const alpha = 1;\n",
         "export const alpha = 2;\nexport const add = true;\n",
-        true,
+        withAgentNotes,
       ),
     ],
   });
@@ -4052,7 +4052,7 @@ describe("App interactions", () => {
     process.env.XDG_CONFIG_HOME = configHome;
     const quit = mock(() => undefined);
     const setup = await testRender(
-      <AppHost bootstrap={createSingleFileBootstrap()} onQuit={quit} />,
+      <AppHost bootstrap={createSingleFileBootstrap(false)} onQuit={quit} />,
       {
         width: 240,
         height: 24,
@@ -4115,7 +4115,7 @@ describe("App interactions", () => {
     process.env.XDG_CONFIG_HOME = configHome;
     const quit = mock(() => undefined);
     const setup = await testRender(
-      <AppHost bootstrap={createSingleFileBootstrap()} onQuit={quit} />,
+      <AppHost bootstrap={createSingleFileBootstrap(false)} onQuit={quit} />,
       {
         width: 240,
         height: 24,
@@ -4171,7 +4171,7 @@ describe("App interactions", () => {
     process.env.XDG_CONFIG_HOME = configHome;
     const quit = mock(() => undefined);
     const setup = await testRender(
-      <AppHost bootstrap={createSingleFileBootstrap()} onQuit={quit} />,
+      <AppHost bootstrap={createSingleFileBootstrap(false)} onQuit={quit} />,
       {
         width: 240,
         height: 24,
@@ -4227,7 +4227,7 @@ describe("App interactions", () => {
     process.env.XDG_CONFIG_HOME = configHome;
     const quit = mock(() => undefined);
     const setup = await testRender(
-      <AppHost bootstrap={createSingleFileBootstrap()} onQuit={quit} />,
+      <AppHost bootstrap={createSingleFileBootstrap(false)} onQuit={quit} />,
       {
         width: 240,
         height: 24,
@@ -4304,7 +4304,7 @@ describe("App interactions", () => {
 
   test("quit skips the save prompt when configured not to ask", async () => {
     const quit = mock(() => undefined);
-    const bootstrap = createSingleFileBootstrap();
+    const bootstrap = createSingleFileBootstrap(false);
     bootstrap.input.options.promptSaveViewPreferences = false;
     const setup = await testRender(<AppHost bootstrap={bootstrap} onQuit={quit} />, {
       width: 240,
@@ -4343,7 +4343,7 @@ describe("App interactions", () => {
 
   test("transient extension sessions never offer to save practice view preferences", async () => {
     const quit = mock(() => undefined);
-    const bootstrap = createSingleFileBootstrap();
+    const bootstrap = createSingleFileBootstrap(false);
     const extensions = createEmptyExtensionLoadResult(process.cwd());
     extensions.registry.sessionOptions.push({
       extensionId: "trainer",
@@ -4401,10 +4401,48 @@ describe("App interactions", () => {
     }
   });
 
+  test("quit asks for confirmation first when the review has notes", async () => {
+    const quit = mock(() => undefined);
+    const setup = await testRender(
+      <AppHost bootstrap={createSingleFileBootstrap()} onQuit={quit} />,
+      { width: 160, height: 24 },
+    );
+
+    try {
+      await flush(setup);
+      await act(async () => {
+        await setup.mockInput.typeText("q");
+      });
+      await waitForFrame(setup, (nextFrame) => nextFrame.includes("Quit review?"));
+      expect(quit).not.toHaveBeenCalled();
+
+      await act(async () => {
+        setup.mockInput.pressEscape();
+      });
+      await waitForFrame(setup, (nextFrame) => !nextFrame.includes("Quit review?"));
+      expect(quit).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await setup.mockInput.typeText("q");
+      });
+      await waitForFrame(setup, (nextFrame) => nextFrame.includes("Quit review?"));
+      await act(async () => {
+        await setup.mockInput.typeText("y");
+      });
+      await flush(setup);
+
+      expect(quit).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => {
+        setup.renderer.destroy();
+      });
+    }
+  });
+
   test("q routes through the provided onQuit handler in regular and pager modes", async () => {
     const regularQuit = mock(() => undefined);
     const regularSetup = await testRender(
-      <AppHost bootstrap={createBootstrap()} onQuit={regularQuit} />,
+      <AppHost bootstrap={createSingleFileBootstrap(false)} onQuit={regularQuit} />,
       { width: 220, height: 24 },
     );
 

@@ -1,3 +1,4 @@
+import { runInterruptGuard } from "../lib/interruptGuard";
 import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 import type { ReactNode } from "react";
@@ -148,7 +149,11 @@ export async function runHunkSession(
     // OpenTUI's root error boundary paints an uncaught render error through `jsxDEV`.
     installJsxDevRuntimeFallback();
     root = createReactRoot(renderer);
-    interrupt = installInterrupt(renderer, () => requestQuit(options.interruptExitCode));
+    interrupt = installInterrupt(renderer, () => {
+      // A mounted review with notes asks for confirmation before the first interrupt quits.
+      if (runInterruptGuard()) return;
+      requestQuit(options.interruptExitCode);
+    });
     suspend = installSuspend(renderer);
     disconnect = installDisconnect(options.stdin, () => requestQuit());
     for (const [signal, handler] of signalHandlers) onSignal(signal, handler);

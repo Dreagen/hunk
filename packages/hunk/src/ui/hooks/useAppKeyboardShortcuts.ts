@@ -81,6 +81,9 @@ export interface UseAppKeyboardShortcutsOptions {
   moveThemeSelector: (delta: number) => void;
   openMenu: (menuId: MenuId) => void;
   saveConfigPromptOpen: boolean;
+  notesQuitPromptOpen: boolean;
+  confirmQuitWithNotes: () => void;
+  closeNotesQuitPrompt: () => void;
   saveViewPreferencesAndQuit: () => void;
   discardViewPreferencesAndQuit: () => void;
   neverAskToSaveViewPreferencesAndQuit: () => void;
@@ -148,6 +151,9 @@ export function useAppKeyboardShortcuts({
   moveThemeSelector,
   openMenu,
   saveConfigPromptOpen,
+  notesQuitPromptOpen,
+  confirmQuitWithNotes,
+  closeNotesQuitPrompt,
   saveViewPreferencesAndQuit,
   discardViewPreferencesAndQuit,
   neverAskToSaveViewPreferencesAndQuit,
@@ -169,6 +175,7 @@ export function useAppKeyboardShortcuts({
   handleFeedbackKeyRef.current = handleFeedbackKey;
   const showHelpRef = useRef(showHelp);
   const saveConfigPromptOpenRef = useRef(saveConfigPromptOpen);
+  const notesQuitPromptOpenRef = useRef(notesQuitPromptOpen);
   const themeSelectorOpenRef = useRef(themeSelectorOpen);
   const extensionTrustPromptOpenRef = useRef(extensionTrustPromptOpen);
   const extensionDialogRef = useRef(extensionDialog);
@@ -199,6 +206,7 @@ export function useAppKeyboardShortcuts({
   showAgentSkillRef.current = showAgentSkill;
   showHelpRef.current = showHelp;
   saveConfigPromptOpenRef.current = saveConfigPromptOpen;
+  notesQuitPromptOpenRef.current = notesQuitPromptOpen;
   themeSelectorOpenRef.current = themeSelectorOpen;
   extensionTrustPromptOpenRef.current = extensionTrustPromptOpen;
   extensionDialogRef.current = extensionDialog;
@@ -295,6 +303,28 @@ export function useAppKeyboardShortcuts({
     }
 
     return "notMine";
+  };
+
+  /** Own every key while the quit-with-notes confirmation is up; swallow unrecognized keys. */
+  const handleNotesQuitPromptShortcut = (key: KeyEvent): KeyOwner => {
+    if (!notesQuitPromptOpenRef.current) {
+      return "notMine";
+    }
+
+    if (
+      key.name === "return" ||
+      key.name === "enter" ||
+      key.name === "y" ||
+      key.name === "q" ||
+      key.sequence === "y" ||
+      key.sequence === "q"
+    ) {
+      confirmQuitWithNotes();
+    } else if (isEscapeKey(key) || key.name === "n" || key.sequence === "n") {
+      closeNotesQuitPrompt();
+    }
+
+    return "mine";
   };
 
   /**
@@ -672,6 +702,7 @@ export function useAppKeyboardShortcuts({
     const surfaceOwned = routeKeyOwnership(
       [
         handleExtensionTrustPromptShortcut,
+        handleNotesQuitPromptShortcut,
         handleSaveConfigPromptShortcut,
         handleExtensionDialogShortcut,
         handleFeedbackFormShortcut,

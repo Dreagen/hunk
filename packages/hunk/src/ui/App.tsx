@@ -55,6 +55,8 @@ import { MenuBar } from "./components/chrome/MenuBar";
 import { responsiveActiveMenuSpec, responsiveMenuSpecs } from "./components/chrome/menu";
 import { ConfirmDialog, confirmDialogHeight } from "./components/chrome/ConfirmDialog";
 import { ExtensionDialog } from "./components/chrome/ExtensionDialog";
+import { NotesQuitDialog } from "./components/chrome/NotesQuitDialog";
+import { registerInterruptGuard } from "./lib/interruptGuard";
 import { ViewPreferenceQuitDialog } from "./components/chrome/ViewPreferenceQuitDialog";
 import { ExtensionToast } from "./components/chrome/ExtensionToast";
 import { DiffPane, type ReviewSelectionActionsHandle } from "./components/panes/DiffPane";
@@ -539,6 +541,7 @@ export function App({
     promptSaveViewPreferences:
       bootstrap.input.options.promptSaveViewPreferences !== false && !returnToSurface,
     transientViewPreferences: extensionSessionOptions.transientViewPreferences,
+    hasReviewNotes: review.hasNotes,
     onQuit,
     showNotice: showSessionNotice,
     showError: showSessionNotice,
@@ -547,12 +550,25 @@ export function App({
   });
   const {
     saveConfigPromptOpen,
+    notesQuitPromptOpen,
+    confirmQuitWithNotes,
+    closeNotesQuitPrompt,
     requestQuit,
     saveViewPreferencesAndQuit,
     discardViewPreferencesAndQuit,
     neverAskToSaveViewPreferencesAndQuit,
     closeSaveConfigPrompt,
   } = viewPreferenceQuit;
+
+  // Ctrl-C asks for confirmation while notes exist; a second Ctrl-C with a prompt open quits.
+  useEffect(() => {
+    if (!review.hasNotes || pagerMode || notesQuitPromptOpen || saveConfigPromptOpen) return;
+
+    return registerInterruptGuard(() => {
+      requestQuit();
+      return true;
+    });
+  }, [notesQuitPromptOpen, pagerMode, requestQuit, review.hasNotes, saveConfigPromptOpen]);
   const notifyExtensionMode = useCallback(
     (message: string, type?: ExtensionNotifyType) => extensions?.context.notify(message, type),
     [extensions],
@@ -1663,6 +1679,9 @@ export function App({
     moveThemeSelector,
     openMenu,
     saveConfigPromptOpen,
+    notesQuitPromptOpen,
+    confirmQuitWithNotes,
+    closeNotesQuitPrompt,
     saveViewPreferencesAndQuit,
     discardViewPreferencesAndQuit,
     neverAskToSaveViewPreferencesAndQuit,
@@ -2051,6 +2070,16 @@ export function App({
           onCancel={cancelExtensionDialog}
           onChangeInput={setExtensionDialogInputValue}
           onPickOption={setExtensionDialogSelectedIndex}
+        />
+      ) : null}
+
+      {notesQuitPromptOpen ? (
+        <NotesQuitDialog
+          terminalHeight={terminal.height}
+          terminalWidth={terminal.width}
+          theme={baseTheme}
+          onCancel={closeNotesQuitPrompt}
+          onConfirm={confirmQuitWithNotes}
         />
       ) : null}
 
