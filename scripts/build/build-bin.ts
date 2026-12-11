@@ -180,7 +180,10 @@ if (import.meta.main) {
   rmSync(legacyOutfile, { force: true });
 
   const target = compileTargetForHost(process.platform, process.arch);
-  const webArchive = await buildEmbeddedWebArchive(path.join(bunTmpDir, "web"));
+  // Keep the archive under the source root. Bun roots the compiled `/$bunfs/root` at the common
+  // ancestor of every input, so an archive outside it moves the worker entry and the syntax worker
+  // fails with ModuleNotFound, silently dropping syntax highlighting.
+  const webArchive = await buildEmbeddedWebArchive(path.join(HUNK_SOURCE_ROOT, ".bun-web"));
 
   // Spawn the Bun that is running this script, not whichever `bun` is first on PATH, so the
   // compiler version matches `Bun.version` used for the cache below and callers can pin it.
